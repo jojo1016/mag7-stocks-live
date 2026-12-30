@@ -471,6 +471,73 @@ html[data-theme="light"] .icon-moon { display: block; }
   flex-shrink: 0;
 }
 
+.metric-editable {
+  text-align: left;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
+}
+
+.metric-editable:hover {
+  background: var(--bg-elevated);
+}
+
+.cash-editor {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.cash-editor-label {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.cash-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cash-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.cash-save-btn,
+.cash-cancel-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cash-save-btn {
+  background: var(--accent-active-bg);
+  color: var(--accent-active-fg);
+}
+
+.cash-cancel-btn {
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
 /* Allocation Stacked Bar */
 .allocation-wrap {
   margin-top: 15px;

@@ -18,10 +18,13 @@
   // Refined muted tones for allocation stacked bar
   const ALLOC_COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#fb923c', '#64748b'];
 
+  const DEFAULT_CASH_BALANCE = -1350;
+
   const STORAGE_KEYS = {
     theme: 'pf_theme',
     colorScheme: 'pf_color_scheme',
     privacy: 'pf_privacy',
+    cashBalance: 'pf_cash_balance',
     sortBy: 'pf_sort',
     range: 'pf_range',
     ticker: 'pf_ticker',
@@ -31,6 +34,17 @@
   function readStr(key, fallback) {
     try {
       return localStorage.getItem(key) || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function readNum(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null || raw === '') return fallback;
+      const num = Number(raw);
+      return Number.isFinite(num) ? num : fallback;
     } catch {
       return fallback;
     }
@@ -48,6 +62,7 @@
     theme: readStr(STORAGE_KEYS.theme, 'dark') === 'light' ? 'light' : 'dark',
     colorScheme: readStr(STORAGE_KEYS.colorScheme, 'cn') === 'us' ? 'us' : 'cn',
     privacyHidden: readStr(STORAGE_KEYS.privacy, 'false') === 'true',
+    cashBalance: readNum(STORAGE_KEYS.cashBalance, DEFAULT_CASH_BALANCE),
     view: 'portfolio',
     sortBy: readStr(STORAGE_KEYS.sortBy, 'value'),
     range: readStr(STORAGE_KEYS.range, '1D'),
@@ -78,9 +93,13 @@
     quoteStatus: document.getElementById('quote-status'),
     heroTotalValue: document.getElementById('hero-total-value'),
     heroDayChange: document.getElementById('hero-day-change'),
-    metricCount: document.getElementById('metric-count'),
-    metricShares: document.getElementById('metric-shares'),
-    metricTop: document.getElementById('metric-top'),
+    metricStockVal: document.getElementById('metric-stock-val'),
+    metricCashVal: document.getElementById('metric-cash-val'),
+    metricSummary: document.getElementById('metric-summary'),
+    btnEditCash: document.getElementById('btn-edit-cash'),
+    cashEditor: document.getElementById('cash-editor'),
+    cashInput: document.getElementById('cash-input'),
+    btnCancelCash: document.getElementById('btn-cancel-cash'),
     allocationBar: document.getElementById('allocation-bar'),
     allocationLegend: document.getElementById('allocation-legend'),
     apiNotice: document.getElementById('api-notice'),
@@ -230,12 +249,15 @@
     });
 
     const totalDayChange = pricedCount > 0 ? totalValue - totalPrevValue : null;
+    const netValue = pricedCount > 0 ? totalValue + state.cashBalance : null;
+    const prevNetValue = pricedCount > 0 ? totalPrevValue + state.cashBalance : null;
     const totalDayChangePct =
-      pricedCount > 0 && totalPrevValue > 0 ? (totalDayChange / totalPrevValue) * 100 : null;
+      pricedCount > 0 && prevNetValue > 0 ? (totalDayChange / prevNetValue) * 100 : null;
 
     return {
       enriched,
-      totalValue: pricedCount > 0 ? totalValue : null,
+      totalStockValue: pricedCount > 0 ? totalValue : null,
+      netValue,
       totalDayChange,
       totalDayChangePct,
       pricedCount
@@ -311,33 +333,29 @@
   }
 
   function renderPortfolioView() {
-    const { enriched, totalValue, totalDayChange, totalDayChangePct, pricedCount } =
+    const { enriched, totalStockValue, netValue, totalDayChange, totalDayChangePct, pricedCount } =
       computePortfolioMetrics();
 
     const totalShares = HOLDINGS.reduce((sum, h) => sum + h.shares, 0);
-    els.metricCount.textContent = `${HOLDINGS.length} 只`;
-    els.metricShares.textContent = state.privacyHidden ? '••• 股' : `${totalShares} 股`;
+    els.metricSummary.textContent = state.privacyHidden
+      ? `${HOLDINGS.length}只 · •••股`
+      : `${HOLDINGS.length}只 · ${totalShares}股`;
+    els.metricCashVal.textContent = maskIfPrivate(formatSignedUSD(state.cashBalance));
 
-    if (totalValue !== null) {
-      els.heroTotalValue.textContent = maskIfPrivate(formatUSD(totalValue));
+    if (netValue !== null) {
+      els.heroTotalValue.textContent = maskIfPrivate(formatUSD(netValue));
+      els.metricStockVal.textContent = maskIfPrivate(formatUSD(totalStockValue));
       const dir = getDir(totalDayChange);
       els.heroDayChange.dataset.dir = dir;
       const dayText = state.privacyHidden
         ? `今日估值 ${formatSignedPct(totalDayChangePct)}`
         : `今日估值 ${formatSignedUSD(totalDayChange)} (${formatSignedPct(totalDayChangePct)})`;
       els.heroDayChange.textContent = dayText;
-
-      const topHolding = [...enriched]
-        .filter((x) => x.marketValue !== null)
-        .sort((a, b) => b.marketValue - a.marketValue)[0];
-      els.metricTop.textContent = topHolding
-        ? `${topHolding.ticker} ${topHolding.weight.toFixed(1)}%`
-        : '--';
     } else {
       els.heroTotalValue.textContent = state.quoteError ? '待同步' : '加载中…';
+      els.metricStockVal.textContent = '--';
       els.heroDayChange.dataset.dir = 'flat';
       els.heroDayChange.textContent = state.quoteError ? '等待实时行情接口' : '正在获取最新报价…';
-      els.metricTop.textContent = '--';
     }
 
     if (state.lastUpdated) {
@@ -357,7 +375,7 @@
       els.apiNotice.hidden = true;
     }
 
-    renderAllocation(enriched, totalValue);
+    renderAllocation(enriched, totalStockValue);
 
     const sorted = [...enriched].sort((a, b) => {
       if (state.sortBy === 'change') {
@@ -728,6 +746,30 @@
 
     els.btnPrivacy.addEventListener('click', () => {
       applyPrivacy(!state.privacyHidden);
+    });
+
+    els.btnEditCash.addEventListener('click', () => {
+      const willShow = els.cashEditor.hidden;
+      els.cashEditor.hidden = !willShow;
+      if (willShow) {
+        els.cashInput.value = String(state.cashBalance);
+        els.cashInput.focus();
+        els.cashInput.select();
+      }
+    });
+
+    els.btnCancelCash.addEventListener('click', () => {
+      els.cashEditor.hidden = true;
+    });
+
+    els.cashEditor.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const parsed = Number(els.cashInput.value);
+      if (!Number.isFinite(parsed)) return;
+      state.cashBalance = Number(parsed.toFixed(2));
+      writeStr(STORAGE_KEYS.cashBalance, state.cashBalance);
+      els.cashEditor.hidden = true;
+      renderPortfolioView();
     });
 
     els.btnTheme.addEventListener('click', () => {

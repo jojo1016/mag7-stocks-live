@@ -65,7 +65,7 @@
       <div class="hero-card" id="portfolio-hero">
         <div class="hero-top">
           <div class="hero-label-group">
-            <span class="hero-label">实时持仓总市值 (USD)</span>
+            <span class="hero-label">实时净资产 (USD)</span>
             <button type="button" class="privacy-btn" id="btn-privacy" aria-label="隐藏或显示金额" title="隐私脱敏开关">
               <svg class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
@@ -89,20 +89,29 @@
 
         <div class="hero-metrics">
           <div class="metric-item">
-            <span class="metric-key">持仓标的</span>
-            <span class="metric-val" id="metric-count">10 只</span>
+            <span class="metric-key">股票市值</span>
+            <span class="metric-val" id="metric-stock-val">--</span>
           </div>
           <div class="metric-divider" aria-hidden="true"></div>
-          <div class="metric-item">
-            <span class="metric-key">合计股数</span>
-            <span class="metric-val" id="metric-shares">223 股</span>
-          </div>
+          <button type="button" class="metric-item metric-editable" id="btn-edit-cash" aria-label="修改现金或融资余额" title="点击修改现金/融资余额">
+            <span class="metric-key">现金 / 融资 ✎</span>
+            <span class="metric-val" id="metric-cash-val">-$1,350.00</span>
+          </button>
           <div class="metric-divider" aria-hidden="true"></div>
           <div class="metric-item">
-            <span class="metric-key">第一重仓</span>
-            <span class="metric-val" id="metric-top">--</span>
+            <span class="metric-key">持仓汇总</span>
+            <span class="metric-val" id="metric-summary">10只 · 223股</span>
           </div>
         </div>
+
+        <form class="cash-editor" id="cash-editor" hidden>
+          <label class="cash-editor-label" for="cash-input">现金/融资余额 (USD，负数为融资，仅存本机)</label>
+          <div class="cash-editor-row">
+            <input type="number" step="0.01" id="cash-input" class="cash-input" inputmode="decimal" placeholder="-1350" />
+            <button type="submit" class="cash-save-btn">保存</button>
+            <button type="button" class="cash-cancel-btn" id="btn-cancel-cash">取消</button>
+          </div>
+        </form>
 
         <div class="allocation-wrap" id="allocation-wrap" aria-label="仓位占比分布">
           <div class="allocation-bar" id="allocation-bar"></div>
