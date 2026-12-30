@@ -19,7 +19,7 @@ async function fetchFromYahoo(symbol) {
 
   for (const host of hosts) {
     try {
-      const url = `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=5m&range=1d`;
+      const url = `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=5m&range=1d&includePrePost=true`;
       const res = await fetch(url, {
         headers: {
           'User-Agent': BROWSER_UA,
@@ -37,12 +37,33 @@ async function fetchFromYahoo(symbol) {
       const meta = result?.meta;
       if (!meta) continue;
 
+      const timestamps = result?.timestamp || [];
       const closes = result?.indicators?.quote?.[0]?.close || [];
-      const validCloses = closes.filter((v) => typeof v === 'number' && Number.isFinite(v));
-      const price =
+      const validCloses = [];
+      let lastBarPrice = null;
+      let lastBarTime = 0;
+
+      for (let i = 0; i < closes.length; i++) {
+        const val = closes[i];
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          validCloses.push(val);
+          lastBarPrice = val;
+          if (typeof timestamps[i] === 'number') {
+            lastBarTime = timestamps[i];
+          }
+        }
+      }
+
+      const regularPrice =
         typeof meta.regularMarketPrice === 'number' && Number.isFinite(meta.regularMarketPrice)
           ? meta.regularMarketPrice
-          : validCloses[validCloses.length - 1];
+          : null;
+      const regularTime = typeof meta.regularMarketTime === 'number' ? meta.regularMarketTime : 0;
+
+      const price =
+        lastBarPrice !== null && lastBarTime > regularTime
+          ? lastBarPrice
+          : regularPrice ?? lastBarPrice;
 
       if (typeof price !== 'number' || !Number.isFinite(price)) continue;
 

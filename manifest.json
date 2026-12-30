@@ -1,7 +1,7 @@
 {
-  "name": "美股持仓 · 实时市值看板",
-  "short_name": "美股持仓",
-  "description": "实时查看个人美股持仓市值、仓位占比与交互式 K 线，不展示任何成本数据。",
+  "name": "M7",
+  "short_name": "M7",
+  "description": "M7 实时行情与持仓市值测试看板。",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#090b0e",
