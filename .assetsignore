@@ -1,5 +1,8 @@
 .git
 .github
+node_modules
+package.json
+package-lock.json
 src
 wrangler.jsonc
 README.md
