@@ -179,7 +179,7 @@
         ],
         showSymbolLogo: true,
         isTransparent: true,
-        displayMode: 'adaptive',
+        displayMode: 'regular',
         colorTheme: state.theme,
         locale: 'zh_CN'
       }
