@@ -138,10 +138,8 @@ async function fetchQuote(symbol) {
   return fetchFromNasdaq(symbol);
 }
 
-export async function onRequestGet(context) {
-  const url = new URL(context.request.url);
+async function handleQuotes(url) {
   const rawSymbols = (url.searchParams.get('symbols') || '').trim();
-
   const symbols = rawSymbols
     .split(',')
     .map((s) => s.trim().toUpperCase())
@@ -186,3 +184,15 @@ export async function onRequestGet(context) {
     }
   );
 }
+
+export default {
+  async fetch(request) {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/api/quotes' && request.method === 'GET') {
+      return handleQuotes(url);
+    }
+
+    return new Response('Not Found', { status: 404 });
+  }
+};
