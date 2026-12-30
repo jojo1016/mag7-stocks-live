@@ -1,7 +1,7 @@
 {
-  "name": "美股七姐妹 · 实时行情",
-  "short_name": "美股七姐妹",
-  "description": "免费实时查看 AAPL、MSFT、GOOGL、AMZN、NVDA、META、TSLA 美股七姐妹股价与走势。",
+  "name": "美股持仓 · 实时市值看板",
+  "short_name": "美股持仓",
+  "description": "实时查看个人美股持仓市值、仓位占比与交互式 K 线，不展示任何成本数据。",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#090b0e",

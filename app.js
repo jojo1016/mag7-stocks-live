@@ -1,34 +1,34 @@
 (() => {
   'use strict';
 
-  const MAG7_STOCKS = [
-    { symbol: 'NASDAQ:AAPL', ticker: 'AAPL', nameCn: '苹果', nameEn: 'Apple', sector: '消费电子 · 生态服务' },
-    { symbol: 'NASDAQ:MSFT', ticker: 'MSFT', nameCn: '微软', nameEn: 'Microsoft', sector: '云计算 · 企业软件 · AI' },
-    { symbol: 'NASDAQ:GOOGL', ticker: 'GOOGL', nameCn: '谷歌', nameEn: 'Alphabet', sector: '搜索 · AI · 云服务' },
-    { symbol: 'NASDAQ:AMZN', ticker: 'AMZN', nameCn: '亚马逊', nameEn: 'Amazon', sector: '电商 · AWS 云计算' },
-    { symbol: 'NASDAQ:NVDA', ticker: 'NVDA', nameCn: '英伟达', nameEn: 'NVIDIA', sector: 'AI 算力芯片 · GPU' },
-    { symbol: 'NASDAQ:META', ticker: 'META', nameCn: 'Meta', nameEn: 'Meta Platforms', sector: '社交网络 · AI 广告' },
-    { symbol: 'NASDAQ:TSLA', ticker: 'TSLA', nameCn: '特斯拉', nameEn: 'Tesla', sector: '智能电动车 · 储能 · 自动驾驶' }
+  // Holdings only (tickers, exchange, share count) — NO cost basis stored or displayed.
+  const HOLDINGS = [
+    { ticker: 'NVDA', exchange: 'NASDAQ', tvSymbol: 'NASDAQ:NVDA', shares: 85, nameCn: '英伟达', nameEn: 'NVIDIA', sector: 'AI 算力芯片' },
+    { ticker: 'TSM', exchange: 'NYSE', tvSymbol: 'NYSE:TSM', shares: 22, nameCn: '台积电', nameEn: 'TSMC', sector: '半导体晶圆代工' },
+    { ticker: 'GOOGL', exchange: 'NASDAQ', tvSymbol: 'NASDAQ:GOOGL', shares: 25, nameCn: '谷歌', nameEn: 'Alphabet', sector: '搜索 · AI · 云计算' },
+    { ticker: 'AMZN', exchange: 'NASDAQ', tvSymbol: 'NASDAQ:AMZN', shares: 20, nameCn: '亚马逊', nameEn: 'Amazon', sector: '电商 · AWS 云计算' },
+    { ticker: 'UNH', exchange: 'NYSE', tvSymbol: 'NYSE:UNH', shares: 15, nameCn: '联合健康', nameEn: 'UnitedHealth', sector: '医疗健康保险' },
+    { ticker: 'SPCX', exchange: 'NASDAQ', tvSymbol: 'NASDAQ:SPCX', shares: 30, nameCn: 'SpaceX', nameEn: 'Space Exploration', sector: '商业航天 · 星链' },
+    { ticker: 'TSLA', exchange: 'NASDAQ', tvSymbol: 'NASDAQ:TSLA', shares: 9, nameCn: '特斯拉', nameEn: 'Tesla', sector: '电动车 · 自动驾驶' },
+    { ticker: 'MSFT', exchange: 'NASDAQ', tvSymbol: 'NASDAQ:MSFT', shares: 2, nameCn: '微软', nameEn: 'Microsoft', sector: '云计算 · AI' },
+    { ticker: 'CRCL', exchange: 'NYSE', tvSymbol: 'NYSE:CRCL', shares: 10, nameCn: 'Circle', nameEn: 'Circle Internet', sector: '数字金融基建' },
+    { ticker: 'MSTR', exchange: 'NASDAQ', tvSymbol: 'NASDAQ:MSTR', shares: 5, nameCn: 'Strategy', nameEn: 'Strategy Inc.', sector: '比特币财库 · 软件' }
   ];
 
+  // Refined muted tones for allocation stacked bar
+  const ALLOC_COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#fb923c', '#64748b'];
+
   const STORAGE_KEYS = {
-    theme: 'mag7_theme',
-    pins: 'mag7_pins',
-    range: 'mag7_range',
-    symbol: 'mag7_symbol',
-    interval: 'mag7_interval'
+    theme: 'pf_theme',
+    colorScheme: 'pf_color_scheme',
+    privacy: 'pf_privacy',
+    sortBy: 'pf_sort',
+    range: 'pf_range',
+    ticker: 'pf_ticker',
+    interval: 'pf_interval'
   };
 
-  function safeReadJSON(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch {
-      return fallback;
-    }
-  }
-
-  function safeReadStr(key, fallback) {
+  function readStr(key, fallback) {
     try {
       return localStorage.getItem(key) || fallback;
     } catch {
@@ -36,30 +36,34 @@
     }
   }
 
-  function safeWrite(key, value) {
+  function writeStr(key, value) {
     try {
-      localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+      localStorage.setItem(key, String(value));
     } catch {
-      // Ignore storage quota / privacy mode errors
+      // Ignore storage errors in private mode
     }
   }
 
   const state = {
-    theme: safeReadStr(STORAGE_KEYS.theme, 'dark') === 'light' ? 'light' : 'dark',
-    view: 'cards',
-    range: safeReadStr(STORAGE_KEYS.range, '1D'),
-    selectedSymbol: safeReadStr(STORAGE_KEYS.symbol, 'NASDAQ:NVDA'),
-    interval: safeReadStr(STORAGE_KEYS.interval, '15'),
-    pinned: new Set(safeReadJSON(STORAGE_KEYS.pins, [])),
+    theme: readStr(STORAGE_KEYS.theme, 'dark') === 'light' ? 'light' : 'dark',
+    colorScheme: readStr(STORAGE_KEYS.colorScheme, 'cn') === 'us' ? 'us' : 'cn',
+    privacyHidden: readStr(STORAGE_KEYS.privacy, 'false') === 'true',
+    view: 'portfolio',
+    sortBy: readStr(STORAGE_KEYS.sortBy, 'value'),
+    range: readStr(STORAGE_KEYS.range, '1D'),
+    selectedTicker: readStr(STORAGE_KEYS.ticker, 'NVDA'),
+    interval: readStr(STORAGE_KEYS.interval, '15'),
+    quotes: {},
+    lastUpdated: null,
+    quoteError: null,
     renderedViews: {
       cards: false,
-      table: false,
       chart: false
     }
   };
 
-  if (!MAG7_STOCKS.some((s) => s.symbol === state.selectedSymbol)) {
-    state.selectedSymbol = 'NASDAQ:NVDA';
+  if (!HOLDINGS.some((h) => h.ticker === state.selectedTicker)) {
+    state.selectedTicker = 'NVDA';
   }
 
   const els = {
@@ -67,49 +71,63 @@
     metaTheme: document.getElementById('meta-theme-color'),
     sessionBadge: document.getElementById('session-badge'),
     clockText: document.getElementById('clock-text'),
-    tickerMount: document.getElementById('ticker-mount'),
+    btnColorScheme: document.getElementById('btn-color-scheme'),
+    btnRefresh: document.getElementById('btn-refresh'),
+    btnTheme: document.getElementById('btn-theme'),
+    btnPrivacy: document.getElementById('btn-privacy'),
+    quoteStatus: document.getElementById('quote-status'),
+    heroTotalValue: document.getElementById('hero-total-value'),
+    heroDayChange: document.getElementById('hero-day-change'),
+    metricCount: document.getElementById('metric-count'),
+    metricShares: document.getElementById('metric-shares'),
+    metricTop: document.getElementById('metric-top'),
+    allocationBar: document.getElementById('allocation-bar'),
+    allocationLegend: document.getElementById('allocation-legend'),
+    apiNotice: document.getElementById('api-notice'),
+    holdingsList: document.getElementById('holdings-list'),
     cardsGrid: document.getElementById('cards-grid'),
-    tableHost: document.getElementById('table-widget-host'),
     symbolStrip: document.getElementById('symbol-strip'),
+    bannerStockName: document.getElementById('banner-stock-name'),
+    bannerStockShares: document.getElementById('banner-stock-shares'),
+    bannerStockValue: document.getElementById('banner-stock-value'),
+    bannerStockWeight: document.getElementById('banner-stock-weight'),
     symbolInfoHost: document.getElementById('symbol-info-host'),
     advancedChartHost: document.getElementById('advanced-chart-host'),
     techAnalysisHost: document.getElementById('tech-analysis-host'),
-    chartTitle: document.getElementById('chart-title'),
-    btnTheme: document.getElementById('btn-theme'),
-    btnRefresh: document.getElementById('btn-refresh')
+    chartTitle: document.getElementById('chart-title')
   };
 
-  /**
-   * Mounts a TradingView external-embedding widget cleanly inside a host element.
-   */
-  function mountTradingViewWidget(host, scriptSrc, config) {
-    if (!host) return;
-    host.innerHTML = '';
-
-    const container = document.createElement('div');
-    container.className = 'tradingview-widget-container';
-    container.style.width = '100%';
-    container.style.height = '100%';
-
-    const widgetInner = document.createElement('div');
-    widgetInner.className = 'tradingview-widget-container__widget';
-    widgetInner.style.width = '100%';
-    widgetInner.style.height = '100%';
-    container.appendChild(widgetInner);
-
-    const script = document.createElement('script');
-    script.type = 'text/javascript';
-    script.async = true;
-    script.src = scriptSrc;
-    script.textContent = JSON.stringify(config);
-
-    container.appendChild(script);
-    host.appendChild(container);
+  function formatUSD(amount) {
+    if (typeof amount !== 'number' || !Number.isFinite(amount)) return '--';
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(amount);
   }
 
-  /**
-   * Computes current US market session using America/New_York timezone (DST-aware).
-   */
+  function formatSignedUSD(amount) {
+    if (typeof amount !== 'number' || !Number.isFinite(amount)) return '--';
+    const sign = amount > 0 ? '+' : amount < 0 ? '-' : '';
+    return `${sign}${formatUSD(Math.abs(amount))}`;
+  }
+
+  function formatSignedPct(pct) {
+    if (typeof pct !== 'number' || !Number.isFinite(pct)) return '--';
+    const sign = pct > 0 ? '+' : '';
+    return `${sign}${pct.toFixed(2)}%`;
+  }
+
+  function getDir(val) {
+    if (typeof val !== 'number' || !Number.isFinite(val) || Math.abs(val) < 0.0001) return 'flat';
+    return val > 0 ? 'up' : 'down';
+  }
+
+  function maskIfPrivate(text) {
+    return state.privacyHidden ? '••••••' : text;
+  }
+
   function updateMarketClock() {
     const now = new Date();
     const etFormatter = new Intl.DateTimeFormat('en-US', {
@@ -149,10 +167,7 @@
 
     els.sessionBadge.textContent = label;
     els.sessionBadge.dataset.state = sessionState;
-
-    const hh = String(hour).padStart(2, '0');
-    const mm = String(minute).padStart(2, '0');
-    els.clockText.textContent = `美东 ${hh}:${mm}`;
+    els.clockText.textContent = `美东 ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
   }
 
   function applyTheme(theme) {
@@ -161,65 +176,331 @@
     if (els.metaTheme) {
       els.metaTheme.setAttribute('content', theme === 'dark' ? '#090b0e' : '#f4f6f9');
     }
-    safeWrite(STORAGE_KEYS.theme, theme);
+    writeStr(STORAGE_KEYS.theme, theme);
   }
 
-  function renderTickerTape() {
-    mountTradingViewWidget(
-      els.tickerMount,
-      'https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js',
-      {
-        symbols: [
-          ...MAG7_STOCKS.map((s) => ({
-            proName: s.symbol,
-            title: `${s.nameCn} ${s.ticker}`
-          })),
-          { proName: 'NASDAQ:QQQ', title: '纳指100 QQQ' },
-          { proName: 'AMEX:SPY', title: '标普500 SPY' }
-        ],
-        showSymbolLogo: true,
-        isTransparent: true,
-        displayMode: 'regular',
-        colorTheme: state.theme,
-        locale: 'zh_CN'
+  function applyColorScheme(scheme) {
+    state.colorScheme = scheme;
+    els.html.setAttribute('data-color-scheme', scheme);
+    els.btnColorScheme.textContent = scheme === 'cn' ? '红涨' : '绿涨';
+    writeStr(STORAGE_KEYS.colorScheme, scheme);
+  }
+
+  function applyPrivacy(hidden) {
+    state.privacyHidden = hidden;
+    els.btnPrivacy.dataset.hidden = String(hidden);
+    writeStr(STORAGE_KEYS.privacy, String(hidden));
+    renderPortfolioView();
+    updateChartBanner();
+  }
+
+  function computePortfolioMetrics() {
+    let totalValue = 0;
+    let totalPrevValue = 0;
+    let pricedCount = 0;
+
+    const enriched = HOLDINGS.map((h) => {
+      const q = state.quotes[h.ticker] || null;
+      const price = q ? q.price : null;
+      const prevClose = q ? q.previousClose : null;
+      const marketValue = price !== null ? price * h.shares : null;
+      const dayChangeVal = q ? q.change * h.shares : null;
+
+      if (marketValue !== null) {
+        totalValue += marketValue;
+        totalPrevValue += (prevClose !== null ? prevClose : price) * h.shares;
+        pricedCount++;
       }
-    );
+
+      return {
+        ...h,
+        quote: q,
+        price,
+        marketValue,
+        dayChangeVal,
+        changePercent: q ? q.changePercent : null
+      };
+    });
+
+    enriched.forEach((item) => {
+      item.weight =
+        item.marketValue !== null && totalValue > 0
+          ? (item.marketValue / totalValue) * 100
+          : null;
+    });
+
+    const totalDayChange = pricedCount > 0 ? totalValue - totalPrevValue : null;
+    const totalDayChangePct =
+      pricedCount > 0 && totalPrevValue > 0 ? (totalDayChange / totalPrevValue) * 100 : null;
+
+    return {
+      enriched,
+      totalValue: pricedCount > 0 ? totalValue : null,
+      totalDayChange,
+      totalDayChangePct,
+      pricedCount
+    };
   }
 
-  function getOrderedStocks() {
-    return [...MAG7_STOCKS].sort((a, b) => {
-      const aPinned = state.pinned.has(a.symbol) ? 1 : 0;
-      const bPinned = state.pinned.has(b.symbol) ? 1 : 0;
-      return bPinned - aPinned;
+  function buildSparklineSvg(points, dir) {
+    if (!Array.isArray(points) || points.length < 2) {
+      return '<svg viewBox="0 0 68 28" aria-hidden="true"><line x1="2" y1="14" x2="66" y2="14" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="3 3" /></svg>';
+    }
+
+    const min = Math.min(...points);
+    const max = Math.max(...points);
+    const span = max - min || 1;
+    const w = 68;
+    const h = 28;
+    const pad = 3;
+
+    const coords = points.map((val, idx) => {
+      const x = (idx / (points.length - 1)) * w;
+      const y = h - pad - ((val - min) / span) * (h - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+
+    const strokeColor =
+      dir === 'up' ? 'var(--color-up)' : dir === 'down' ? 'var(--color-down)' : 'var(--color-flat)';
+
+    return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="${strokeColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${coords.join(' ')}" /></svg>`;
+  }
+
+  function renderAllocation(enriched, totalValue) {
+    if (!totalValue || totalValue <= 0) {
+      els.allocationBar.innerHTML = '';
+      els.allocationLegend.innerHTML = '';
+      return;
+    }
+
+    const byVal = [...enriched]
+      .filter((x) => x.marketValue !== null)
+      .sort((a, b) => b.marketValue - a.marketValue);
+
+    const topItems = byVal.slice(0, 6);
+    const restItems = byVal.slice(6);
+    const restWeight = restItems.reduce((sum, x) => sum + (x.weight || 0), 0);
+
+    const segments = topItems.map((item, idx) => ({
+      label: item.ticker,
+      weight: item.weight || 0,
+      color: ALLOC_COLORS[idx % ALLOC_COLORS.length]
+    }));
+
+    if (restWeight > 0.05) {
+      segments.push({
+        label: '其他',
+        weight: restWeight,
+        color: ALLOC_COLORS[ALLOC_COLORS.length - 1]
+      });
+    }
+
+    els.allocationBar.innerHTML = segments
+      .map(
+        (seg) =>
+          `<div class="alloc-seg" style="width:${seg.weight.toFixed(2)}%;background:${seg.color}" title="${seg.label} ${seg.weight.toFixed(1)}%"></div>`
+      )
+      .join('');
+
+    els.allocationLegend.innerHTML = segments
+      .map(
+        (seg) =>
+          `<span class="legend-item"><span class="legend-dot" style="background:${seg.color}"></span>${seg.label} ${seg.weight.toFixed(1)}%</span>`
+      )
+      .join('');
+  }
+
+  function renderPortfolioView() {
+    const { enriched, totalValue, totalDayChange, totalDayChangePct, pricedCount } =
+      computePortfolioMetrics();
+
+    const totalShares = HOLDINGS.reduce((sum, h) => sum + h.shares, 0);
+    els.metricCount.textContent = `${HOLDINGS.length} 只`;
+    els.metricShares.textContent = state.privacyHidden ? '••• 股' : `${totalShares} 股`;
+
+    if (totalValue !== null) {
+      els.heroTotalValue.textContent = maskIfPrivate(formatUSD(totalValue));
+      const dir = getDir(totalDayChange);
+      els.heroDayChange.dataset.dir = dir;
+      const dayText = state.privacyHidden
+        ? `今日估值 ${formatSignedPct(totalDayChangePct)}`
+        : `今日估值 ${formatSignedUSD(totalDayChange)} (${formatSignedPct(totalDayChangePct)})`;
+      els.heroDayChange.textContent = dayText;
+
+      const topHolding = [...enriched]
+        .filter((x) => x.marketValue !== null)
+        .sort((a, b) => b.marketValue - a.marketValue)[0];
+      els.metricTop.textContent = topHolding
+        ? `${topHolding.ticker} ${topHolding.weight.toFixed(1)}%`
+        : '--';
+    } else {
+      els.heroTotalValue.textContent = state.quoteError ? '待同步' : '加载中…';
+      els.heroDayChange.dataset.dir = 'flat';
+      els.heroDayChange.textContent = state.quoteError ? '等待实时行情接口' : '正在获取最新报价…';
+      els.metricTop.textContent = '--';
+    }
+
+    if (state.lastUpdated) {
+      const timeStr = new Date(state.lastUpdated).toLocaleTimeString('zh-CN', {
+        hour12: false,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+      els.quoteStatus.textContent = `已同步 ${pricedCount}/${HOLDINGS.length} · ${timeStr}`;
+    }
+
+    if (state.quoteError) {
+      els.apiNotice.hidden = false;
+      els.apiNotice.textContent = state.quoteError;
+    } else {
+      els.apiNotice.hidden = true;
+    }
+
+    renderAllocation(enriched, totalValue);
+
+    const sorted = [...enriched].sort((a, b) => {
+      if (state.sortBy === 'change') {
+        const av = a.changePercent ?? -9999;
+        const bv = b.changePercent ?? -9999;
+        return bv - av;
+      }
+      if (state.sortBy === 'shares') {
+        return b.shares - a.shares;
+      }
+      const av = a.marketValue ?? -1;
+      const bv = b.marketValue ?? -1;
+      return bv - av;
+    });
+
+    els.holdingsList.innerHTML = '';
+    sorted.forEach((item) => {
+      const dir = getDir(item.changePercent);
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'holding-row';
+      row.dataset.ticker = item.ticker;
+
+      const sharesText = state.privacyHidden ? '•• 股' : `${item.shares} 股`;
+      const weightText = item.weight !== null ? `占比 ${item.weight.toFixed(1)}%` : item.exchange;
+      const mktValText =
+        item.marketValue !== null ? maskIfPrivate(formatUSD(item.marketValue)) : '--';
+      const priceText = item.price !== null ? formatUSD(item.price) : '--';
+      const pctText = item.changePercent !== null ? formatSignedPct(item.changePercent) : '--';
+      const sparkSvg = buildSparklineSvg(item.quote?.sparkline, dir);
+
+      row.innerHTML = `
+        <div class="holding-left">
+          <div class="holding-title-line">
+            <span class="holding-ticker">${item.ticker}</span>
+            <span class="holding-name-cn">${item.nameCn}</span>
+          </div>
+          <div class="holding-sub-line">
+            <span class="shares-pill">${sharesText}</span>
+            <span>${weightText}</span>
+          </div>
+        </div>
+        <div class="holding-spark">${sparkSvg}</div>
+        <div class="holding-right">
+          <div class="holding-mkt-val">${mktValText}</div>
+          <div class="holding-price-line">
+            <span class="holding-last-price">${priceText}</span>
+            <span class="change-pill" data-dir="${dir}">${pctText}</span>
+          </div>
+        </div>
+      `;
+
+      els.holdingsList.appendChild(row);
     });
   }
 
-  function renderCardsView() {
-    const stocks = getOrderedStocks();
-    els.cardsGrid.innerHTML = '';
+  async function fetchLiveQuotes() {
+    const symbols = HOLDINGS.map((h) => h.ticker).join(',');
+    try {
+      const res = await fetch(`./api/quotes?symbols=${encodeURIComponent(symbols)}`, {
+        cache: 'no-store'
+      });
 
-    stocks.forEach((stock) => {
-      const isPinned = state.pinned.has(stock.symbol);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error('STATIC_ONLY');
+      }
+
+      const data = await res.json();
+      if (!data || !data.quotes || Object.keys(data.quotes).length === 0) {
+        throw new Error('EMPTY_QUOTES');
+      }
+
+      state.quotes = data.quotes;
+      state.lastUpdated = data.updatedAt || Date.now();
+      state.quoteError = null;
+    } catch (err) {
+      if (Object.keys(state.quotes).length === 0) {
+        state.quoteError =
+          err && err.message === 'STATIC_ONLY'
+            ? '提示：当前地址为纯静态托管，实时总市值汇总需通过 Cloudflare 链接（m7.hengpeng.vip）访问；你也可以先切换到「走势卡片」或「深度 K 线」查看单股行情。'
+            : '暂时无法拉取最新汇总报价，可点击右上角刷新重试，或切换到「走势卡片」查看单股行情。';
+      }
+    }
+
+    renderPortfolioView();
+    updateChartBanner();
+  }
+
+  /**
+   * Mounts a TradingView external-embedding widget cleanly inside a host element.
+   */
+  function mountTradingViewWidget(host, scriptSrc, config) {
+    if (!host) return;
+    host.innerHTML = '';
+
+    const container = document.createElement('div');
+    container.className = 'tradingview-widget-container';
+    container.style.width = '100%';
+    container.style.height = '100%';
+
+    const widgetInner = document.createElement('div');
+    widgetInner.className = 'tradingview-widget-container__widget';
+    widgetInner.style.width = '100%';
+    widgetInner.style.height = '100%';
+    container.appendChild(widgetInner);
+
+    const script = document.createElement('script');
+    script.type = 'text/javascript';
+    script.async = true;
+    script.src = scriptSrc;
+    script.textContent = JSON.stringify(config);
+
+    container.appendChild(script);
+    host.appendChild(container);
+  }
+
+  function renderCardsView() {
+    els.cardsGrid.innerHTML = '';
+    const isDark = state.theme === 'dark';
+
+    HOLDINGS.forEach((stock) => {
       const card = document.createElement('article');
       card.className = 'stock-card';
-      card.dataset.symbol = stock.symbol;
+      card.dataset.ticker = stock.ticker;
+
+      const sharesLabel = state.privacyHidden ? '•• 股' : `${stock.shares} 股`;
 
       card.innerHTML = `
         <div class="card-head">
           <div class="card-title-wrap">
             <span class="ticker-chip">${stock.ticker}</span>
             <div class="company-meta">
-              <div class="company-name">${stock.nameCn} · ${stock.nameEn}</div>
-              <div class="company-sector">${stock.sector}</div>
+              <div class="company-name">${stock.nameCn} · ${sharesLabel}</div>
+              <div class="company-sector">${stock.exchange} · ${stock.sector}</div>
             </div>
           </div>
           <div class="card-controls">
-            <button type="button" class="pin-btn ${isPinned ? 'pinned' : ''}" data-action="pin" data-symbol="${stock.symbol}" aria-label="${isPinned ? '取消置顶' : '置顶'}${stock.nameCn}" title="${isPinned ? '取消置顶' : '置顶'}">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg>
-            </button>
-            <button type="button" class="detail-btn" data-action="open-chart" data-symbol="${stock.symbol}">
+            <button type="button" class="detail-btn" data-action="open-chart" data-ticker="${stock.ticker}">
               <span>K线</span>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M7 17 17 7M7 7h10v10" />
@@ -233,20 +514,19 @@
       els.cardsGrid.appendChild(card);
 
       const widgetBox = card.querySelector('.mini-widget-box');
-      const isDark = state.theme === 'dark';
       mountTradingViewWidget(
         widgetBox,
         'https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js',
         {
-          symbol: stock.symbol,
+          symbol: stock.tvSymbol,
           width: '100%',
           height: '100%',
           locale: 'zh_CN',
           dateRange: state.range,
           colorTheme: state.theme,
-          trendLineColor: isDark ? 'rgba(52, 211, 153, 1)' : 'rgba(5, 150, 105, 1)',
-          underLineColor: isDark ? 'rgba(52, 211, 153, 0.22)' : 'rgba(5, 150, 105, 0.18)',
-          underLineBottomColor: isDark ? 'rgba(52, 211, 153, 0)' : 'rgba(5, 150, 105, 0)',
+          trendLineColor: isDark ? 'rgba(56, 189, 248, 1)' : 'rgba(2, 132, 199, 1)',
+          underLineColor: isDark ? 'rgba(56, 189, 248, 0.20)' : 'rgba(2, 132, 199, 0.16)',
+          underLineBottomColor: isDark ? 'rgba(56, 189, 248, 0)' : 'rgba(2, 132, 199, 0)',
           isTransparent: true,
           autosize: true,
           chartOnly: false,
@@ -259,65 +539,46 @@
     state.renderedViews.cards = true;
   }
 
-  function renderTableView() {
-    mountTradingViewWidget(
-      els.tableHost,
-      'https://s3.tradingview.com/external-embedding/embed-widget-market-quotes.js',
-      {
-        width: '100%',
-        height: 450,
-        symbolsGroups: [
-          {
-            name: '美股七姐妹',
-            originalName: 'Magnificent 7',
-            symbols: MAG7_STOCKS.map((s) => ({
-              name: s.symbol,
-              displayName: `${s.nameCn} (${s.ticker})`
-            }))
-          },
-          {
-            name: '美股大盘参考',
-            originalName: 'Benchmarks',
-            symbols: [
-              { name: 'NASDAQ:QQQ', displayName: '纳斯达克 100 ETF (QQQ)' },
-              { name: 'AMEX:SPY', displayName: '标普 500 ETF (SPY)' },
-              { name: 'NASDAQ:NDX', displayName: '纳斯达克 100 指数' }
-            ]
-          }
-        ],
-        showSymbolLogo: true,
-        isTransparent: true,
-        colorTheme: state.theme,
-        locale: 'zh_CN'
-      }
-    );
-    state.renderedViews.table = true;
-  }
-
   function renderSymbolStrip() {
     els.symbolStrip.innerHTML = '';
-    MAG7_STOCKS.forEach((stock) => {
+    HOLDINGS.forEach((stock) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.role = 'tab';
-      btn.className = `symbol-pill${stock.symbol === state.selectedSymbol ? ' active' : ''}`;
-      btn.dataset.symbol = stock.symbol;
-      btn.setAttribute('aria-selected', stock.symbol === state.selectedSymbol ? 'true' : 'false');
+      btn.className = `symbol-pill${stock.ticker === state.selectedTicker ? ' active' : ''}`;
+      btn.dataset.ticker = stock.ticker;
+      btn.setAttribute('aria-selected', stock.ticker === state.selectedTicker ? 'true' : 'false');
       btn.innerHTML = `<span class="pill-ticker">${stock.ticker}</span><span>${stock.nameCn}</span>`;
       els.symbolStrip.appendChild(btn);
     });
   }
 
+  function updateChartBanner() {
+    const { enriched } = computePortfolioMetrics();
+    const item = enriched.find((h) => h.ticker === state.selectedTicker) || enriched[0];
+    if (!item) return;
+
+    els.bannerStockName.textContent = `${item.nameCn} (${item.ticker})`;
+    els.bannerStockShares.textContent = state.privacyHidden
+      ? '持仓 •• 股'
+      : `持仓 ${item.shares} 股 · ${item.exchange}`;
+    els.bannerStockValue.textContent =
+      item.marketValue !== null ? maskIfPrivate(formatUSD(item.marketValue)) : '--';
+    els.bannerStockWeight.textContent =
+      item.weight !== null ? `仓位占比 ${item.weight.toFixed(1)}%` : '仓位占比 --';
+  }
+
   function renderChartView() {
-    const stock = MAG7_STOCKS.find((s) => s.symbol === state.selectedSymbol) || MAG7_STOCKS[0];
+    const stock = HOLDINGS.find((h) => h.ticker === state.selectedTicker) || HOLDINGS[0];
     renderSymbolStrip();
+    updateChartBanner();
     els.chartTitle.textContent = `${stock.nameCn} (${stock.ticker}) 实时交互 K 线`;
 
     mountTradingViewWidget(
       els.symbolInfoHost,
       'https://s3.tradingview.com/external-embedding/embed-widget-symbol-info.js',
       {
-        symbol: stock.symbol,
+        symbol: stock.tvSymbol,
         width: '100%',
         locale: 'zh_CN',
         colorTheme: state.theme,
@@ -330,7 +591,7 @@
       'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js',
       {
         autosize: true,
-        symbol: stock.symbol,
+        symbol: stock.tvSymbol,
         interval: state.interval,
         timezone: 'Asia/Shanghai',
         theme: state.theme,
@@ -350,7 +611,7 @@
         width: '100%',
         isTransparent: true,
         height: 400,
-        symbol: stock.symbol,
+        symbol: stock.tvSymbol,
         showIntervalTabs: true,
         displayMode: 'single',
         locale: 'zh_CN',
@@ -372,8 +633,6 @@
 
     if (nextView === 'cards' && !state.renderedViews.cards) {
       renderCardsView();
-    } else if (nextView === 'table' && !state.renderedViews.table) {
-      renderTableView();
     } else if (nextView === 'chart' && !state.renderedViews.chart) {
       renderChartView();
     }
@@ -381,26 +640,22 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function syncRangeButtons() {
+  function syncControlStates() {
+    document.querySelectorAll('.sort-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.sort === state.sortBy);
+    });
     document.querySelectorAll('.range-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.range === state.range);
     });
-  }
-
-  function syncIntervalButtons() {
     document.querySelectorAll('.interval-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.interval === state.interval);
     });
   }
 
-  function reloadActiveWidgets() {
-    renderTickerTape();
+  function reloadTradingViewIfVisible() {
     state.renderedViews.cards = false;
-    state.renderedViews.table = false;
     state.renderedViews.chart = false;
-
     if (state.view === 'cards') renderCardsView();
-    if (state.view === 'table') renderTableView();
     if (state.view === 'chart') renderChartView();
   }
 
@@ -409,12 +664,21 @@
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
 
+    document.querySelectorAll('.sort-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.sortBy = btn.dataset.sort;
+        writeStr(STORAGE_KEYS.sortBy, state.sortBy);
+        syncControlStates();
+        renderPortfolioView();
+      });
+    });
+
     document.querySelectorAll('.range-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.dataset.range === state.range) return;
         state.range = btn.dataset.range;
-        safeWrite(STORAGE_KEYS.range, state.range);
-        syncRangeButtons();
+        writeStr(STORAGE_KEYS.range, state.range);
+        syncControlStates();
         renderCardsView();
       });
     });
@@ -423,47 +687,52 @@
       btn.addEventListener('click', () => {
         if (btn.dataset.interval === state.interval) return;
         state.interval = btn.dataset.interval;
-        safeWrite(STORAGE_KEYS.interval, state.interval);
-        syncIntervalButtons();
+        writeStr(STORAGE_KEYS.interval, state.interval);
+        syncControlStates();
         renderChartView();
       });
     });
 
-    els.cardsGrid.addEventListener('click', (event) => {
-      const target = event.target.closest('button[data-action]');
-      if (!target) return;
-      const { action, symbol } = target.dataset;
+    els.holdingsList.addEventListener('click', (event) => {
+      const row = event.target.closest('.holding-row');
+      if (!row) return;
+      state.selectedTicker = row.dataset.ticker;
+      writeStr(STORAGE_KEYS.ticker, state.selectedTicker);
+      state.renderedViews.chart = false;
+      switchView('chart');
+    });
 
-      if (action === 'pin') {
-        if (state.pinned.has(symbol)) {
-          state.pinned.delete(symbol);
-        } else {
-          state.pinned.add(symbol);
-        }
-        safeWrite(STORAGE_KEYS.pins, Array.from(state.pinned));
-        renderCardsView();
-      } else if (action === 'open-chart') {
-        state.selectedSymbol = symbol;
-        safeWrite(STORAGE_KEYS.symbol, symbol);
-        state.renderedViews.chart = false;
-        switchView('chart');
-      }
+    els.cardsGrid.addEventListener('click', (event) => {
+      const target = event.target.closest('button[data-action="open-chart"]');
+      if (!target) return;
+      state.selectedTicker = target.dataset.ticker;
+      writeStr(STORAGE_KEYS.ticker, state.selectedTicker);
+      state.renderedViews.chart = false;
+      switchView('chart');
     });
 
     els.symbolStrip.addEventListener('click', (event) => {
       const pill = event.target.closest('.symbol-pill');
       if (!pill) return;
-      const symbol = pill.dataset.symbol;
-      if (symbol === state.selectedSymbol) return;
-      state.selectedSymbol = symbol;
-      safeWrite(STORAGE_KEYS.symbol, symbol);
+      const ticker = pill.dataset.ticker;
+      if (ticker === state.selectedTicker) return;
+      state.selectedTicker = ticker;
+      writeStr(STORAGE_KEYS.ticker, ticker);
       renderChartView();
     });
 
+    els.btnColorScheme.addEventListener('click', () => {
+      applyColorScheme(state.colorScheme === 'cn' ? 'us' : 'cn');
+      renderPortfolioView();
+    });
+
+    els.btnPrivacy.addEventListener('click', () => {
+      applyPrivacy(!state.privacyHidden);
+    });
+
     els.btnTheme.addEventListener('click', () => {
-      const nextTheme = state.theme === 'dark' ? 'light' : 'dark';
-      applyTheme(nextTheme);
-      reloadActiveWidgets();
+      applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+      reloadTradingViewIfVisible();
     });
 
     els.btnRefresh.addEventListener('click', () => {
@@ -471,19 +740,34 @@
       void els.btnRefresh.offsetWidth;
       els.btnRefresh.classList.add('spinning');
       updateMarketClock();
-      reloadActiveWidgets();
+      fetchLiveQuotes();
+      reloadTradingViewIfVisible();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        updateMarketClock();
+        fetchLiveQuotes();
+      }
     });
   }
 
   function init() {
     applyTheme(state.theme);
-    syncRangeButtons();
-    syncIntervalButtons();
+    applyColorScheme(state.colorScheme);
+    els.btnPrivacy.dataset.hidden = String(state.privacyHidden);
+    syncControlStates();
     updateMarketClock();
-    setInterval(updateMarketClock, 30000);
+    renderPortfolioView();
     bindEvents();
-    renderTickerTape();
-    renderCardsView();
+    fetchLiveQuotes();
+
+    setInterval(updateMarketClock, 30000);
+    setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchLiveQuotes();
+      }
+    }, 30000);
   }
 
   init();
