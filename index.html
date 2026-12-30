@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="免费实时展示美股七姐妹（AAPL 苹果、MSFT 微软、GOOGL 谷歌、AMZN 亚马逊、NVDA 英伟达、META、TSLA 特斯拉）股价、涨跌幅与交互式K线走势，适配 Pixel 移动端与桌面浏览器。" />
+  <meta name="theme-color" content="#090b0e" id="meta-theme-color" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="美股七姐妹" />
+  <title>美股七姐妹 · 实时行情看板</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="app-header" id="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">M7</div>
+        <div class="brand-text">
+          <h1>美股七姐妹</h1>
+          <div class="market-meta" id="market-meta">
+            <span class="session-badge" id="session-badge">计算交易时段…</span>
+            <span class="clock-text" id="clock-text">--:-- ET</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="desktop-nav" aria-label="主视图切换">
+        <button type="button" class="nav-btn active" data-view="cards" id="nav-cards">七姐妹卡片</button>
+        <button type="button" class="nav-btn" data-view="table" id="nav-table">行情总览表</button>
+        <button type="button" class="nav-btn" data-view="chart" id="nav-chart">深度 K 线</button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="icon-btn" id="btn-refresh" aria-label="刷新实时行情" title="刷新实时行情">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-theme" aria-label="切换深色或浅色主题" title="切换深浅色主题">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="ticker-bar" aria-label="实时滚动行情条">
+      <div class="ticker-mount" id="ticker-mount"></div>
+    </div>
+  </header>
+
+  <main class="app-main" id="app-main">
+    <!-- View 1: Seven Live Stock Cards -->
+    <section class="view-section active" id="view-cards" aria-label="美股七姐妹实时卡片">
+      <div class="section-toolbar">
+        <div class="toolbar-copy">
+          <h2>实时走势总览</h2>
+          <p class="toolbar-sub">点击右上角星标可置顶关注股，点击任意卡片进入交互式深度 K 线。</p>
+        </div>
+        <div class="range-segmented" role="group" aria-label="走势周期切换">
+          <button type="button" class="range-btn active" data-range="1D" id="range-1D">1日</button>
+          <button type="button" class="range-btn" data-range="1M" id="range-1M">1月</button>
+          <button type="button" class="range-btn" data-range="3M" id="range-3M">3月</button>
+          <button type="button" class="range-btn" data-range="12M" id="range-12M">1年</button>
+          <button type="button" class="range-btn" data-range="ALL" id="range-ALL">全部</button>
+        </div>
+      </div>
+
+      <div class="cards-grid" id="cards-grid"></div>
+    </section>
+
+    <!-- View 2: Compact Side-by-Side Table -->
+    <section class="view-section" id="view-table" aria-label="美股七姐妹行情总览表">
+      <div class="section-toolbar">
+        <div class="toolbar-copy">
+          <h2>一屏对比行情表</h2>
+          <p class="toolbar-sub">集中对比七姐妹与纳指 100（QQQ）、标普 500（SPY）最新价、涨跌幅与日内区间。</p>
+        </div>
+      </div>
+      <div class="panel-surface table-panel">
+        <div class="widget-host" id="table-widget-host"></div>
+      </div>
+    </section>
+
+    <!-- View 3: Full Interactive Candlestick & Technical Analysis -->
+    <section class="view-section" id="view-chart" aria-label="个股深度 K 线与技术面">
+      <div class="symbol-strip" id="symbol-strip" role="tablist" aria-label="选择股票"></div>
+
+      <div class="detail-layout">
+        <div class="panel-surface info-panel">
+          <div class="widget-host" id="symbol-info-host"></div>
+        </div>
+
+        <div class="panel-surface chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2 id="chart-title">英伟达 (NVDA) 实时交互 K 线</h2>
+              <p class="panel-sub" id="chart-subtitle">NASDAQ · 支持双指缩放、周期切换与技术指标叠加</p>
+            </div>
+            <div class="interval-segmented" role="group" aria-label="K 线周期">
+              <button type="button" class="interval-btn" data-interval="5" id="int-5">5分</button>
+              <button type="button" class="interval-btn active" data-interval="15" id="int-15">15分</button>
+              <button type="button" class="interval-btn" data-interval="60" id="int-60">1时</button>
+              <button type="button" class="interval-btn" data-interval="D" id="int-D">日K</button>
+              <button type="button" class="interval-btn" data-interval="W" id="int-W">周K</button>
+            </div>
+          </div>
+          <div class="advanced-chart-host" id="advanced-chart-host"></div>
+        </div>
+
+        <div class="panel-surface tech-panel">
+          <div class="panel-head">
+            <div>
+              <h3>技术指标综合研判</h3>
+              <p class="panel-sub">基于移动平均线与震荡指标实时汇总</p>
+            </div>
+          </div>
+          <div class="widget-host" id="tech-analysis-host"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>行情组件由 TradingView 免费提供（部分品种可能存在交易所规则下的轻微延迟），数据仅供参考，不构成投资建议。</p>
+    <p class="footer-tip">提示：在 Pixel Chrome 菜单点击「添加到主屏幕」，即可像原生 App 一样全屏看盘。</p>
+  </footer>
+
+  <!-- Mobile Bottom Navigation Bar (Pixel 10 Pro Ergonomics) -->
+  <nav class="mobile-bottom-nav" aria-label="移动端底部导航">
+    <button type="button" class="mobile-tab active" data-view="cards" id="mob-cards">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+      </svg>
+      <span>七姐妹</span>
+    </button>
+    <button type="button" class="mobile-tab" data-view="table" id="mob-table">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 6h18M3 12h18M3 18h18" />
+      </svg>
+      <span>行情表</span>
+    </button>
+    <button type="button" class="mobile-tab" data-view="chart" id="mob-chart">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 3v18h18" />
+        <path d="m19 9-5 5-4-4-3 3" />
+      </svg>
+      <span>深度图</span>
+    </button>
+  </nav>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

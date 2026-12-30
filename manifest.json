@@ -1,0 +1,18 @@
+{
+  "name": "美股七姐妹 · 实时行情",
+  "short_name": "美股七姐妹",
+  "description": "免费实时查看 AAPL、MSFT、GOOGL、AMZN、NVDA、META、TSLA 美股七姐妹股价与走势。",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#090b0e",
+  "theme_color": "#090b0e",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
